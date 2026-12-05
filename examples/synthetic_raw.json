@@ -1,0 +1,53 @@
+{
+  "records": [
+    {"item": "suite_agent_core", "model": "Atlas-Pro", "score": 84.2, "tier": "high", "provisional": false, "games": 520},
+    {"item": "suite_agent_core", "model": "Helios-Max", "score": 81.5, "tier": "high", "provisional": false, "games": 490},
+    {"item": "suite_agent_core", "model": "Nova-Reasoner", "score": 76.0, "tier": "high", "provisional": false, "games": 410},
+    {"item": "suite_agent_core", "model": "Pulse-Coder", "score": 68.4, "tier": "high", "provisional": false, "games": 380},
+    {"item": "suite_agent_core", "model": "Quasar-Lite", "score": 59.1, "tier": "high", "provisional": false, "games": 450},
+    {"item": "suite_agent_core", "model": "Vertex-Mini", "score": 52.3, "tier": "high", "provisional": false, "games": 400},
+
+    {"item": "suite_agent_tools", "model": "Atlas-Pro", "score": 80.1, "tier": "high", "provisional": false, "games": 300},
+    {"item": "suite_agent_tools", "model": "Helios-Max", "score": 79.0, "tier": "high", "provisional": false, "games": 280},
+    {"item": "suite_agent_tools", "model": "Nova-Reasoner", "score": 71.2, "tier": "high", "provisional": false, "games": 250},
+    {"item": "suite_agent_tools", "model": "Pulse-Coder", "score": 66.5, "tier": "high", "provisional": false, "games": 240},
+    {"item": "suite_agent_tools", "model": "Quasar-Lite", "score": 55.8, "tier": "high", "provisional": false, "games": 260},
+
+    {"item": "suite_code_backend", "model": "Atlas-Pro", "score": 88.0, "tier": "high", "provisional": false, "games": 600},
+    {"item": "suite_code_backend", "model": "Helios-Max", "score": 83.4, "tier": "high", "provisional": false, "games": 580},
+    {"item": "suite_code_backend", "model": "Nova-Reasoner", "score": 74.5, "tier": "high", "provisional": false, "games": 500},
+    {"item": "suite_code_backend", "model": "Pulse-Coder", "score": 82.1, "tier": "high", "provisional": false, "games": 540},
+    {"item": "suite_code_backend", "model": "Quasar-Lite", "score": 61.0, "tier": "high", "provisional": false, "games": 490},
+    {"item": "suite_code_backend", "model": "Vertex-Mini", "score": 54.0, "tier": "high", "provisional": false, "games": 470},
+
+    {"item": "suite_code_ui", "model": "Atlas-Pro", "score": 1350, "tier": "max", "provisional": false, "games": 420},
+    {"item": "suite_code_ui", "model": "Helios-Max", "score": 1325, "tier": "max", "provisional": false, "games": 410},
+    {"item": "suite_code_ui", "model": "Pulse-Coder", "score": 1490, "tier": "low", "provisional": true, "games": 14},
+    {"item": "suite_code_ui", "model": "Pulse-Coder", "score": 1310, "tier": "high", "provisional": false, "games": 390},
+    {"item": "suite_code_ui", "model": "Quasar-Lite", "score": 1190, "tier": "high", "provisional": false, "games": 350},
+
+    {"item": "suite_math_logic", "model": "Atlas-Pro", "score": 91.2, "tier": "high", "provisional": false},
+    {"item": "suite_math_logic", "model": "Helios-Max", "score": 89.4, "tier": "high", "provisional": false},
+    {"item": "suite_math_logic", "model": "Nova-Reasoner", "score": 92.5, "tier": "high", "provisional": false},
+    {"item": "suite_math_logic", "model": "Pulse-Coder", "score": 77.0, "tier": "high", "provisional": false},
+    {"item": "suite_math_logic", "model": "Quasar-Lite", "score": 68.0, "tier": "high", "provisional": false},
+    {"item": "suite_math_logic", "model": "Vertex-Mini", "score": 63.5, "tier": "high", "provisional": false},
+
+    {"item": "suite_math_proof", "model": "Atlas-Pro", "score": 86.0, "tier": "high", "provisional": false},
+    {"item": "suite_math_proof", "model": "Helios-Max", "score": 82.0, "tier": "high", "provisional": false},
+    {"item": "suite_math_proof", "model": "Nova-Reasoner", "score": 89.1, "tier": "high", "provisional": false},
+    {"item": "suite_math_proof", "model": "Quasar-Lite", "score": 62.5, "tier": "high", "provisional": false},
+
+    {"item": "suite_agent_core", "model": "Atlas-Pro Preview", "score": 99.9, "provisional": false},
+    {"item": "suite_code_backend", "model": "Pulse-Coder", "model_id": "hidden-canary-v1", "score": 99.9},
+    {"item": "suite_math_logic", "model": "Vertex-Mini", "score": 98.0, "doubtful": true}
+  ],
+  "costs": {
+    "Atlas-Pro": 2.40,
+    "Helios-Max": 1.80,
+    "Nova-Reasoner": 1.20,
+    "Pulse-Coder": 0.65,
+    "Quasar-Lite": 0.25,
+    "Vertex-Mini": 0.10
+  }
+}
