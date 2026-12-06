@@ -1,0 +1,41 @@
+{
+  "candidates": [
+    "Atlas-Pro",
+    "Helios-Max",
+    "Nova-Reasoner",
+    "Pulse-Coder",
+    "Quasar-Lite",
+    "Vertex-Mini"
+  ],
+  "dimensions": [
+    "D1_Agentic",
+    "D2_Coding",
+    "D3_Reasoning"
+  ],
+  "dim_weights": {
+    "D1_Agentic": 1.0,
+    "D2_Coding": 1.0,
+    "D3_Reasoning": 1.0
+  },
+  "item_to_dims": {
+    "suite_agent_core": ["D1_Agentic"],
+    "suite_agent_tools": ["D1_Agentic"],
+    "suite_code_backend": ["D2_Coding"],
+    "suite_code_ui": ["D2_Coding"],
+    "suite_math_logic": ["D3_Reasoning"],
+    "suite_math_proof": ["D3_Reasoning"]
+  },
+  "item_weights": {
+    "suite_agent_core": 1.0,
+    "suite_agent_tools": 1.0,
+    "suite_code_backend": 1.0,
+    "suite_code_ui": 1.0,
+    "suite_math_logic": 1.0,
+    "suite_math_proof": 1.0
+  },
+  "sanitize": {
+    "hidden_ids": ["hidden-canary-v1"],
+    "block_doubtful": true,
+    "prefer_non_provisional": true
+  }
+}
