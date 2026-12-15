@@ -32,7 +32,7 @@ class SanitizeConfig:
     blocked_markers: tuple[str, ...] = DEFAULT_BLOCKED_MARKERS
     block_doubtful: bool = True
     prefer_non_provisional: bool = True
-    tier_priority: tuple[str, ...] = ("high", "xhigh", "max", "medium", "low")
+    tier_priority: tuple[str, ...] = ("max", "xhigh", "persistent", "high", "medium", "low")
 
 
 @dataclass(frozen=True)

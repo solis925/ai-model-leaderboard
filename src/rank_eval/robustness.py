@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from .normalize import logistic_compress
+from .normalize import inv_smooth_t, logistic_compress, map_smooth_t
 
 
 def _avg_ranks(values: dict[str, float]) -> dict[str, float]:
@@ -104,6 +104,59 @@ def perturbation_bands(
                 z0 = inv_logistic_compress(s0, mu, sd)
                 lo_num += w * logistic_compress(z0 - delta_sigma * alpha, mu, sd)
                 hi_num += w * logistic_compress(z0 + delta_sigma * alpha, mu, sd)
+            else:
+                lo_num += w * s0
+                hi_num += w * s0
+            den += w
+
+        s_lo = lo_num / den if den > 0 else base_score
+        s_hi = hi_num / den if den > 0 else base_score
+        others = [v for om, v in baseline.items() if om != m]
+        r_best = 1 + sum(1 for v in others if v > s_hi)
+        r_worst = 1 + sum(1 for v in others if v > s_lo)
+        out[m] = {
+            "score": round(base_score, 2),
+            "score_band": [round(s_lo, 1), round(s_hi, 1)],
+            "rank_band": [r_best, r_worst],
+        }
+    return out
+
+
+def sampling_uncertainty_bands(
+    dim_scores: dict[str, dict[str, float]],
+    dim_se: dict[str, dict[str, float]],
+    dim_weights: dict[str, float],
+    scale_params: dict[str, float],
+    *,
+    z_mult: float = 1.0,
+) -> dict[str, dict[str, Any]]:
+    """Propagate finite-population dimension SEs through exact `inv_smooth_t` / `map_smooth_t`."""
+    dims = list(dim_weights.keys())
+    baseline: dict[str, float] = {}
+    for m, dmap in dim_scores.items():
+        num = sum(dim_weights[d] * dmap[d] for d in dims if d in dmap and (dim_weights[d] or 0) > 0)
+        den = sum(dim_weights[d] for d in dims if d in dmap and (dim_weights[d] or 0) > 0)
+        if den > 0:
+            baseline[m] = num / den
+
+    mid = float(scale_params.get("mid", 52.5))
+    cap = float(scale_params.get("cap", 42.5))
+    s = float(scale_params.get("s", 18.68))
+    l_lim = float(scale_params.get("l_lim", 1.638))
+
+    out: dict[str, dict[str, Any]] = {}
+    for m, base_score in baseline.items():
+        lo_num = hi_num = den = 0.0
+        for d in dims:
+            w = dim_weights.get(d, 0.0) or 0.0
+            if w <= 0 or d not in dim_scores[m]:
+                continue
+            s0 = dim_scores[m][d]
+            se = max(0.0, float(dim_se.get(d, {}).get(m, 0.0))) * z_mult
+            if se > 0:
+                z0 = inv_smooth_t(s0, mid=mid, cap=cap, s=s, l_lim=l_lim)
+                lo_num += w * map_smooth_t(z0 - se, mid=mid, cap=cap, s=s, l_lim=l_lim)
+                hi_num += w * map_smooth_t(z0 + se, mid=mid, cap=cap, s=s, l_lim=l_lim)
             else:
                 lo_num += w * s0
                 hi_num += w * s0

@@ -4,23 +4,28 @@ from __future__ import annotations
 
 import argparse
 import json
-from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
-from .consistency import reorder_weights_by_coverage
-from .impute import two_phase_hybrid_impute
-from .normalize import logistic_compress, normalize_items, zstats
-from .pareto import extract_pareto_frontier, normalize_cost_index
-from .robustness import confidence_tier, perturbation_bands, spearman_rho
+from .equate import empirical_bayes_shrink, within_dim_equate
+from .normalize import (
+    calibrate_dynamic_scale,
+    map_smooth_t,
+    normalize_items,
+    saturate_z,
+)
+from .pareto import extract_pareto_frontier, log_equate_costs, normalize_cost_index
+from .robustness import confidence_tier, sampling_uncertainty_bands, spearman_rho
 from .sanitize import SanitizeConfig, filter_records, select_preferred_tier
 
 
 def run_evaluation(payload: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]:
-    """Run sanitization, normalization, imputation, scoring, robustness, and Pareto checks."""
+    """Run peak-tier sanitization, saturation, within-dim equating, EB shrinkage, and Pareto."""
     candidates: list[str] = list(config["candidates"])
     dimensions: list[str] = list(config["dimensions"])
-    dim_weights: dict[str, float] = {d: float(config.get("dim_weights", {}).get(d, 1.0)) for d in dimensions}
+    dim_weights: dict[str, float] = {
+        d: float(config.get("dim_weights", {}).get(d, 1.0)) for d in dimensions
+    }
     item_to_dims: dict[str, list[str]] = dict(config.get("item_to_dims", {}))
     item_weights: dict[str, float] = {
         k: float(v) for k, v in (config.get("item_weights") or {}).items()
@@ -31,6 +36,7 @@ def run_evaluation(payload: dict[str, Any], config: dict[str, Any]) -> dict[str,
         hidden_ids=frozenset(san_raw.get("hidden_ids") or ()),
         block_doubtful=bool(san_raw.get("block_doubtful", True)),
         prefer_non_provisional=bool(san_raw.get("prefer_non_provisional", True)),
+        tier_priority=tuple(san_raw.get("tier_priority") or SanitizeConfig().tier_priority),
     )
 
     kept, dropped = filter_records(payload.get("records") or [], san_cfg)
@@ -42,64 +48,45 @@ def run_evaluation(payload: dict[str, Any], config: dict[str, Any]) -> dict[str,
             raw_matrix.setdefault(item, {})[model] = score
 
     norm_matrix = normalize_items(raw_matrix, candidates)
-    filled_matrix, imputed_entries = two_phase_hybrid_impute(
-        norm_matrix,
-        candidates,
-        item_to_dims,
-    )
-
-    dim_acc: dict[str, dict[str, float]] = {d: defaultdict(float) for d in dimensions}
-    dim_den: dict[str, dict[str, float]] = {d: defaultdict(float) for d in dimensions}
-    tot_w: dict[str, float] = {d: 0.0 for d in dimensions}
-    eff_w: dict[str, dict[str, float]] = {}
-    cov_reorder = bool(config.get("coverage_reorder", True))
-    for d in dimensions:
-        d_items = [it for it in filled_matrix if d in (item_to_dims.get(it) or ())]
-        if cov_reorder:
-            eff_w[d] = dict(reorder_weights_by_coverage(d_items, item_weights, norm_matrix, len(candidates)))
-        else:
-            eff_w[d] = {it: float(item_weights.get(it, 1.0)) for it in d_items if item_weights.get(it, 1.0) > 0}
-
-    for item, scores in filled_matrix.items():
-        dims_for_item = item_to_dims.get(item) or []
-        for d in dims_for_item:
-            if d not in dim_acc:
-                continue
-            w = float(eff_w.get(d, {}).get(item, 0.0))
-            if w <= 0:
-                continue
-            tot_w[d] += w
-            for m, z in scores.items():
-                dim_acc[d][m] += w * z
-                dim_den[d][m] += w
-
-    dim_z = {
-        d: {m: dim_acc[d][m] / dim_den[d][m] for m in dim_acc[d] if dim_den[d][m] > 0}
-        for d in dimensions
+    sat_z = {
+        item: {m: saturate_z(v, limit=2.5) for m, v in scores.items()}
+        for item, scores in norm_matrix.items()
     }
 
+    z_mats: dict[str, dict[str, float]] = {}
+    dim_se: dict[str, dict[str, float]] = {}
+    kappas: dict[str, float] = {}
+    for d in dimensions:
+        d_items = [it for it in sat_z if d in (item_to_dims.get(it) or ())]
+        eff = {
+            it: float(item_weights.get(it, 1.0))
+            for it in d_items
+            if item_weights.get(it, 1.0) > 0
+        }
+        active_items = [it for it in d_items if it in eff]
+        obs_z, offsets, cov_ratio = within_dim_equate(active_items, sat_z, eff, candidates)
+        dz, dse, kappa = empirical_bayes_shrink(
+            active_items,
+            sat_z,
+            offsets,
+            obs_z,
+            cov_ratio,
+            eff,
+            candidates,
+            kappa=config.get("within_shrink", "emp"),
+        )
+        z_mats[d] = dz
+        dim_se[d] = dse
+        kappas[d] = kappa
+
+    all_az = [abs(z_mats[d][m]) for d in dimensions for m in z_mats[d]]
+    scale_params = calibrate_dynamic_scale(all_az, mid=52.5, cap=42.5)
     dim_scores: dict[str, dict[str, float]] = {m: {} for m in candidates}
-    dim_meta: dict[str, dict[str, float]] = {}
     for d in dimensions:
-        present = [m for m in candidates if m in dim_z[d]]
-        mu, sd = zstats([dim_z[d][m] for m in present])
-        dim_meta[d] = {"z_mu": mu, "z_sd": sd}
-        for m in present:
-            dim_scores[m][d] = round(logistic_compress(dim_z[d][m], mu, sd), 2)
+        for m, z in z_mats[d].items():
+            dim_scores[m][d] = round(map_smooth_t(z, **scale_params), 2)
 
-    # Track imputed weight fraction per (model, dim) for perturbation bands
-    imp_w: dict[str, dict[str, float]] = {m: {d: 0.0 for d in dimensions} for m in candidates}
-    for imp in imputed_entries:
-        for d in item_to_dims.get(imp.item) or []:
-            if d in imp_w[imp.model]:
-                imp_w[imp.model][d] += float(eff_w.get(d, {}).get(imp.item, 0.0))
-
-    imp_frac = {
-        m: {d: (imp_w[m][d] / tot_w[d] if tot_w[d] > 0 else 0.0) for d in dimensions}
-        for m in candidates
-    }
-
-    bands = perturbation_bands(dim_scores, dim_meta, dim_weights, imp_frac, delta_sigma=0.5)
+    bands = sampling_uncertainty_bands(dim_scores, dim_se, dim_weights, scale_params, z_mult=1.0)
     equal_scores = {
         m: sum(dim_scores[m][d] for d in dimensions if d in dim_scores[m]) / len(dimensions)
         for m in candidates
@@ -109,8 +96,11 @@ def run_evaluation(payload: dict[str, Any], config: dict[str, Any]) -> dict[str,
     rho_eq = spearman_rho(base_scores, equal_scores)
 
     # Coverage stats per model
-    total_items = len(filled_matrix) or 1
-    cost_data = normalize_cost_index(payload.get("costs") or {}, candidates)
+    total_items = len(norm_matrix) or 1
+    if payload.get("costs_by_source"):
+        cost_data, _ = log_equate_costs(payload["costs_by_source"], candidates)
+    else:
+        cost_data = normalize_cost_index(payload.get("costs") or {}, candidates)
     pareto_pts = [
         {"model": m, "x": cost_data[m], "y": base_scores[m]}
         for m in candidates
@@ -139,8 +129,10 @@ def run_evaluation(payload: dict[str, Any], config: dict[str, Any]) -> dict[str,
 
     return {
         "n_models": len(results),
-        "n_items": len(filled_matrix),
+        "n_items": len(norm_matrix),
         "dropped_records": len(dropped),
+        "scale_params": scale_params,
+        "kappas": kappas,
         "spearman_vs_equal": round(rho_eq, 4) if rho_eq is not None else None,
         "leaderboard": results,
     }

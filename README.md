@@ -8,7 +8,7 @@
 
 **Live Interactive Leaderboard:** https://solis925.github.io/ai-model-leaderboard/
 
-A multi-dimension AI capability evaluation engine and zero-backend interactive web leaderboard. This repository pairs the open-sourced statistical evaluation library (`src/rank_eval/`) with a static interactive frontend showcasing capability rankings, real-time custom weight tuning, Cost-Pareto efficiency frontier analysis, and single-snapshot statistical robustness checks.
+A multi-dimension AI capability evaluation engine and zero-backend interactive web leaderboard. This repository pairs the open-sourced statistical evaluation library (`src/rank_eval/`) with a static interactive frontend showcasing capability rankings across 30 models and 8 dimensions, real-time custom weight tuning, multi-source Cost-Pareto efficiency frontier analysis, and finite-population uncertainty checks.
 
 > **Disclosure on Data Separation:** Proprietary raw benchmark item mappings, internal weighting vectors, and private snapshot histories are intentionally omitted from this repository. The `examples/` directory provides self-contained synthetic data to reproduce and test every pipeline stage deterministically.
 
@@ -18,12 +18,12 @@ A multi-dimension AI capability evaluation engine and zero-backend interactive w
 
 ```mermaid
 flowchart LR
-    A["Raw Evaluation Records<br/>(Heterogeneous Scales & Tiers)"] --> B["sanitize.py<br/>Hidden / Preview / Doubtful / Provisional Filter"]
-    B --> C["normalize.py<br/>Pool Z-Score Standardization"]
-    C --> D["impute.py<br/>Two-Phase Adaptive Hybrid Imputation"]
-    D --> E["consistency.py<br/>1/r Top-Weighted Rank Consistency"]
-    D --> F["robustness.py<br/>Spearman ρ & ±0.5σ Sensitivity Bands"]
-    G["Normalized Cost Metrics"] --> H["pareto.py<br/>Relative Cost Scaling & Pareto Frontier"]
+    A["Raw Evaluation Records<br/>(Heterogeneous Scales & Tiers)"] --> B["sanitize.py<br/>Hidden / Preview / Doubtful / Peak-Tier Filter"]
+    B --> C["normalize.py<br/>Pool Z-Score & 2.5*tanh Saturation"]
+    C --> D["equate.py<br/>Within-Dim Equating & Empirical Bayes Shrinkage"]
+    D --> E["normalize.py<br/>Symmetric Dynamic [10, 95] Smooth T-Score"]
+    D --> F["robustness.py<br/>Spearman ρ & Sampling SE Uncertainty Bands"]
+    G["Multi-Source Cost Metrics"] --> H["pareto.py<br/>Log-Domain Two-Way Equating & Pareto Frontier"]
     E & F & H --> I["pipeline.py -> Static Site & Verification"]
 ```
 
@@ -33,11 +33,12 @@ flowchart LR
 
 | Challenge | Solution Implemented | Module |
 |---|---|---|
-| **Polluted Feeds** | Intercepts silently hidden models, `preview`/`gray` branches, `doubtful` flags, and prefers mature non-`provisional` tiers | [`sanitize.py`](src/rank_eval/sanitize.py) |
-| **Incompatible Scales & Imputation Leakage** | Cross-pool Z-score + Logistic `(1, 100)` compression; strict read-only snapshot freeze before two-phase adaptive imputation (`w=1.0` / `0.2` / `global`) | [`normalize.py`](src/rank_eval/normalize.py), [`impute.py`](src/rank_eval/impute.py) |
-| **Top-Tier Ordering & Sparse Items** | Non-parametric `1/r` rank consistency objective prioritizing frontier agreement + dynamic coverage-aware `1..K` integer re-indexing | [`consistency.py`](src/rank_eval/consistency.py) |
-| **Cost-Efficiency Tradeoffs** | Pool-relative cost scaling (`1.0x = reference`) and O(N log N) non-dominated Pareto frontier extraction | [`pareto.py`](src/rank_eval/pareto.py) |
-| **Ranking Stability Verification** | Tie-aware Spearman `ρ` vs equal-weight baseline & `±0.5σ` missingness perturbation intervals with coarse confidence tiers (`H`/`M`/`L`) | [`robustness.py`](src/rank_eval/robustness.py) |
+| **Polluted Feeds & Tier Mismatch** | Rejects hidden IDs, `preview`/`gray` branches, and `doubtful` slices; unifies all sources at peak non-provisional tier (`max > xhigh > persistent > high > medium > low`) | [`sanitize.py`](src/rank_eval/sanitize.py) |
+| **Extreme Outliers & Scale Compression** | Subset Z-score + strictly monotonic `2.5*tanh(z/2.5)` item saturation; dynamically calibrated symmetric `[10, 95]` smooth T-score (`mid=52.5`, linear inside `q90(|z|)`) | [`normalize.py`](src/rank_eval/normalize.py) |
+| **Missing Items Without Cross-Dim Leakage** | Zero cross-dimension regression or imputation: estimates item difficulty offsets purely within each dimension and applies dynamic Empirical Bayes shrinkage (`κ_k in [0.05, 0.35]`) | [`equate.py`](src/rank_eval/equate.py) |
+| **Anchor-Aligned Integer Weighting** | Top-weighted rank consistency with competition tie-breaking (`minranks_desc`) assigns contiguous integer weights (`N..1`) per dimension | [`consistency.py`](src/rank_eval/consistency.py) |
+| **Multi-Source Cost Comparability** | 40-iteration log-domain two-way additive equating across cost sources centered at `1.00x` pool median + `O(N log N)` non-dominated Pareto frontier | [`pareto.py`](src/rank_eval/pareto.py) |
+| **Ranking Stability & Sampling Bands** | Tie-aware Spearman `ρ` vs equal-weight baseline & finite-population dimension SE propagated through `inv_smooth_t` with coarse confidence tiers (`H`/`M`/`L`) | [`robustness.py`](src/rank_eval/robustness.py) |
 
 See [METHODOLOGY.md](METHODOLOGY.md) for mathematical formulations.
 
@@ -46,13 +47,8 @@ See [METHODOLOGY.md](METHODOLOGY.md) for mathematical formulations.
 ## Quickstart
 
 ```bash
-# Install editable package with dev test runner
 pip install -e ".[dev]"
-
-# Run full pytest regression suite
 pytest -v
-
-# Execute end-to-end synthetic demo pipeline
 python examples/run_demo.py
 ```
 
@@ -60,9 +56,9 @@ python examples/run_demo.py
 
 ## Live Web Features (`gh-pages`)
 
-- **Eight-Dimension Capability Profiling** with instant browser-side slider weight re-ranking
-- **Static Robustness Indicators**: live Spearman `ρ` against equal weights plus per-model confidence tiers and uncertainty bands
-- **Cost-Efficiency Pareto Frontier**: focused frontier/value view by default, switchable across weighted score and individual dimensions (`D1`–`D8`)
+- **30 Models × 8 Dimensions (`10–95` Scale)** with instant browser-side slider weight re-ranking and one-click equal-weight comparison
+- **Static Robustness Indicators**: live Spearman `ρ` against baseline/equal weights plus per-model confidence tiers (`H`/`M`/`L`) and sampling uncertainty bands
+- **Cost-Efficiency Pareto Frontier**: 5-source log-equated relative cost multiple (`1.00x` pool median), switchable across weighted score and individual dimensions (`D1`–`D8`)
 - **Multi-Model & Pool-Average Radar Overlay**, vendor breakdowns, light/dark themes, and EN / 繁中 / 简中 localization
 
 ---

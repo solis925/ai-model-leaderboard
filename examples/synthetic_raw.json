@@ -13,6 +13,13 @@
     {"item": "suite_agent_tools", "model": "Pulse-Coder", "score": 66.5, "tier": "high", "provisional": false, "games": 240},
     {"item": "suite_agent_tools", "model": "Quasar-Lite", "score": 55.8, "tier": "high", "provisional": false, "games": 260},
 
+    {"item": "suite_agent_plan", "model": "Atlas-Pro", "score": 83.0, "tier": "max", "provisional": false, "games": 310},
+    {"item": "suite_agent_plan", "model": "Helios-Max", "score": 78.5, "tier": "max", "provisional": false, "games": 290},
+    {"item": "suite_agent_plan", "model": "Nova-Reasoner", "score": 74.0, "tier": "high", "provisional": false, "games": 260},
+    {"item": "suite_agent_plan", "model": "Pulse-Coder", "score": 65.0, "tier": "high", "provisional": false, "games": 250},
+    {"item": "suite_agent_plan", "model": "Quasar-Lite", "score": 57.5, "tier": "high", "provisional": false, "games": 240},
+    {"item": "suite_agent_plan", "model": "Vertex-Mini", "score": 61.5, "tier": "high", "provisional": false, "games": 220},
+
     {"item": "suite_code_backend", "model": "Atlas-Pro", "score": 88.0, "tier": "high", "provisional": false, "games": 600},
     {"item": "suite_code_backend", "model": "Helios-Max", "score": 83.4, "tier": "high", "provisional": false, "games": 580},
     {"item": "suite_code_backend", "model": "Nova-Reasoner", "score": 74.5, "tier": "high", "provisional": false, "games": 500},
@@ -42,12 +49,21 @@
     {"item": "suite_code_backend", "model": "Pulse-Coder", "model_id": "hidden-canary-v1", "score": 99.9},
     {"item": "suite_math_logic", "model": "Vertex-Mini", "score": 98.0, "doubtful": true}
   ],
-  "costs": {
-    "Atlas-Pro": 2.40,
-    "Helios-Max": 1.80,
-    "Nova-Reasoner": 1.20,
-    "Pulse-Coder": 0.65,
-    "Quasar-Lite": 0.25,
-    "Vertex-Mini": 0.10
+  "costs_by_source": {
+    "bench_a": {
+      "Atlas-Pro": 2.40,
+      "Helios-Max": 1.80,
+      "Nova-Reasoner": 1.20,
+      "Pulse-Coder": 0.65,
+      "Quasar-Lite": 0.25,
+      "Vertex-Mini": 0.10
+    },
+    "bench_b": {
+      "Atlas-Pro": 4.90,
+      "Helios-Max": 3.50,
+      "Nova-Reasoner": 2.50,
+      "Pulse-Coder": 1.30,
+      "Quasar-Lite": 0.48
+    }
   }
 }

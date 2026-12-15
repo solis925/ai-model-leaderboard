@@ -19,6 +19,22 @@ def _desc_avg_ranks(scores: dict[str, float]) -> dict[str, float]:
     return ranks
 
 
+def minranks_desc(scores: dict[str, float]) -> dict[str, float]:
+    """Compute descending competition ranks (highest rank `i+1` on ties)."""
+    ordered = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))
+    ranks: dict[str, float] = {}
+    i = 0
+    while i < len(ordered):
+        j = i + 1
+        while j < len(ordered) and ordered[j][1] == ordered[i][1]:
+            j += 1
+        top_r = float(i + 1)
+        for k in range(i, j):
+            ranks[ordered[k][0]] = top_r
+        i = j
+    return ranks
+
+
 def top_weighted_rank_consistency(
     anchor_scores: dict[str, float],
     target_scores: dict[str, float],

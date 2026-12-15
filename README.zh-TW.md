@@ -8,7 +8,7 @@
 
 **線上互動排行榜：** https://solis925.github.io/ai-model-leaderboard/
 
-多維度 AI 模型能力統計評估引擎與零後端互動式網頁排行榜。本倉庫結合開源統計評分核心庫（`src/rank_eval/`）與純靜態前端展示，支援八維即時權重調參、Cost-Pareto 效率前沿分析，以及單期靜態穩健性檢定。
+多維度 AI 模型能力統計評估引擎與零後端互動式網頁排行榜。本倉庫結合開源統計評分核心庫（`src/rank_eval/`）與純靜態前端展示，支援 **30 個模型 × 8 維度**即時權重調參、多源對數等化 Cost-Pareto 效率前沿分析，以及有限樣本穩健性檢定。
 
 > **資料隔離聲明：** 本倉庫刻意移除所有私有細項基準映射、內部權重向量及歷史快照紀錄。`examples/` 目錄提供完全自足的合成測試資料，可供確定性重現與驗證整套評估流程的每一個階段。
 
@@ -18,12 +18,12 @@
 
 ```mermaid
 flowchart LR
-    A["原始評估紀錄<br/>（異構量尺與狀態標籤）"] --> B["sanitize.py<br/>隱藏 / 預覽 / 存疑 / 臨時標籤過濾"]
-    B --> C["normalize.py<br/>全池 Z-Score 標準化"]
-    C --> D["impute.py<br/>兩階段自適應混合缺失擬合"]
-    D --> E["consistency.py<br/>1/r 前段加權秩一致度引擎"]
-    D --> F["robustness.py<br/>Spearman ρ 與 ±0.5σ 擾動區間"]
-    G["標準化成本指標"] --> H["pareto.py<br/>相對成本縮放與 Pareto 前沿提取"]
+    A["原始評估紀錄<br/>（異構量尺與檔位）"] --> B["sanitize.py<br/>隱藏 / 預覽 / 存疑 / 峰值檔位過濾"]
+    B --> C["normalize.py<br/>子集 Z-Score 與 2.5·tanh 平滑飽合"]
+    C --> D["equate.py<br/>同維雙向等化與分維經驗貝葉斯收縮"]
+    D --> E["normalize.py<br/>對稱動態 [10, 95] 平滑 T 分"]
+    D --> F["robustness.py<br/>Spearman ρ 與抽樣標準誤置信帶"]
+    G["多源任務成本指標"] --> H["pareto.py<br/>對數雙向等化與 Pareto 效率前沿"]
     E & F & H --> I["pipeline.py -> 靜態站點與一致性驗證"]
 ```
 
@@ -33,11 +33,12 @@ flowchart LR
 
 | 工程挑戰 | 實作解法 | 核心模組 |
 |---|---|---|
-| **污染數據過濾** | 攔截靜默隱藏模型、`preview`/`gray` 分支及 `doubtful` 標記，並優先保留非 `provisional` 成熟版本 | [`sanitize.py`](src/rank_eval/sanitize.py) |
-| **異構量尺與擬合洩漏** | 跨模型池 Z-Score 與 Logistic `(1, 100)` 壓縮；兩階段自適應混合缺失擬合（`w=1.0` / `0.2` / `global`）前嚴格凍結唯讀快照 | [`normalize.py`](src/rank_eval/normalize.py), [`impute.py`](src/rank_eval/impute.py) |
-| **前段排名與高缺失平衡** | 無參數 `1/r` 秩一致度優先對齊頭部模型差異，並依樣本覆蓋動態重編為連續 `1..K` 整數權重 | [`consistency.py`](src/rank_eval/consistency.py) |
-| **性價比權衡分析** | 相對成本比例縮放（`1.0x = 基準`）與非支配 Pareto 效率前沿提取 | [`pareto.py`](src/rank_eval/pareto.py) |
-| **單期榜單穩健性驗證** | 計算與全維度等權排序之 Spearman `ρ`（含同分處理），並輸出 `±0.5σ` 缺失擾動分數區間與粗粒度置信等級（`H`/`M`/`L`） | [`robustness.py`](src/rank_eval/robustness.py) |
+| **污染數據與檔位錯配** | 攔截隱藏 ID、`preview`/`gray` 分支及 `doubtful` 標記，全源統一採成熟非預覽最高峰值檔位（`max > xhigh > persistent > high > medium > low`） | [`sanitize.py`](src/rank_eval/sanitize.py) |
+| **極端離群值與刻度擠壓** | 子集 Z-Score ＋ 嚴格單調 `2.5·tanh(z/2.5)` 平滑飽合；依全表 `q90(|z|)` 動態校準對稱 `[10, 95]` 平滑 T 分（中心 `52.5`） | [`normalize.py`](src/rank_eval/normalize.py) |
+| **零跨維借分處理缺項** | 不做任何跨維回歸與假值填補：純以同維共同模型雙向等化細項基準偏移，並依維度信噪比動態套用經驗貝葉斯收縮（`κ_k ∈ [0.05, 0.35]`） | [`equate.py`](src/rank_eval/equate.py) |
+| **細項順序定權** | 依前段秩一致度搭配並列取最高名次（`minranks_desc`），在維度內產生連續 `N..1` 整數權重 | [`consistency.py`](src/rank_eval/consistency.py) |
+| **多源成本可比性** | 40 輪對數域雙向加法等化消除缺榜基準偏移（全池中位數 = `1.00x`）與 `O(N log N)` 非支配 Pareto 前沿提取 | [`pareto.py`](src/rank_eval/pareto.py) |
+| **穩定度與抽樣區間** | 計算與等權排序之 Spearman `ρ`（含同分處理），並將有限樣本維度標準誤 `dim_se` 經 `inv_smooth_t` 傳導為置信區間與 `H`/`M`/`L` 等級 | [`robustness.py`](src/rank_eval/robustness.py) |
 
 數學推導與演算法細節請參閱 [METHODOLOGY.md](METHODOLOGY.md)。
 
@@ -46,13 +47,8 @@ flowchart LR
 ## 快速開始
 
 ```bash
-# 安裝可編輯套件與測試依賴
 pip install -e ".[dev]"
-
-# 執行完整 Pytest 回歸測試套件
 pytest -v
-
-# 執行端對端合成資料示範流程
 python examples/run_demo.py
 ```
 
@@ -60,9 +56,9 @@ python examples/run_demo.py
 
 ## 線上互動功能（`gh-pages`）
 
-- **八維能力分佈**：支援瀏覽器端滑桿即時調權與一鍵等權重排
-- **靜態穩健性指標**：即時計算目前權重與等權排序的 Spearman `ρ`，並顯示各模型置信等級與分數浮動區間
-- **性價比效率前沿（Cost-Pareto）**：預設聚焦前沿與優選節點，可依加權總分或單一維度（`D1`–`D8`）切換檢視
+- **30 模型 × 八維能力分佈（`10–95` 刻度）**：支援瀏覽器端滑桿即時調權與一鍵等權重排
+- **靜態穩健性指標**：即時計算目前權重與等權／預設排序的 Spearman `ρ`，並顯示各模型置信等級與分數浮動區間
+- **性價比效率前沿（Cost-Pareto）**：預設聚焦前沿與優選節點，採多源對數等化相對成本倍數（`1.00x` 中位數），可切換加權總分或單維度（`D1`–`D8`）
 - **多模型雷達疊加與全池平均基準線**：支援展開列及比較區選用淺灰全池平均基準對照、廠商分組統計、深淺主題切換與繁／簡／英三語介面
 
 ---

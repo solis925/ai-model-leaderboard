@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rank-consistency-eval"
-version = "0.1.0"
-description = "Contamination-aware multi-benchmark evaluation, two-phase hybrid imputation, 1/r rank-consistency weighting, Cost-Pareto indexing, and static robustness analysis."
+version = "0.2.0"
+description = "Peak-aligned multi-benchmark evaluation, within-dimension equating & Empirical Bayes shrinkage, symmetric dynamic [10, 95] smooth T-scores, multi-source log-equated Cost-Pareto indexing, and finite-population robustness analysis."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = []
