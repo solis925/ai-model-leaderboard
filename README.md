@@ -56,9 +56,9 @@ python examples/run_demo.py
 
 ## Live Web Features (`gh-pages`)
 
-- **30 Models × 8 Dimensions (`10–95` Scale)** with instant browser-side slider weight re-ranking and one-click equal-weight comparison
-- **Static Robustness Indicators**: live Spearman `ρ` against baseline/equal weights plus per-model confidence tiers (`H`/`M`/`L`) and sampling uncertainty bands
-- **Cost-Efficiency Pareto Frontier**: 5-source log-equated relative cost multiple (`1.00x` pool median), switchable across weighted score and individual dimensions (`D1`–`D8`)
+- **32 Models × 8 Dimensions (`10–95` Scale)** with instant browser-side slider weight re-ranking and one-click equal-weight comparison
+- **Static Robustness & Low-Coverage Indicators**: live Spearman `ρ` against baseline/equal weights, per-model confidence tiers (`H`/`M`/`L`) and sampling uncertainty bands, plus muted text styling (plain gray, or muted green for a model's top dimension) when a dimension has fewer samples / lower coverage
+- **Cost-Efficiency Pareto Frontier**: 5-source log-equated relative cost multiple (`1.00x` pool median); defaults to showing **all** models with complete label placement across weighted score and every dimension (`D1`–`D8`), with one-click toggle to focus on frontier/high-value nodes
 - **Multi-Model & Pool-Average Radar Overlay**, vendor breakdowns, light/dark themes, and EN / 繁中 / 简中 localization
 
 ---
