@@ -2,8 +2,35 @@
 
 import pytest
 
-from rank_eval.pareto import extract_pareto_frontier, normalize_cost_index
+from rank_eval.pareto import (
+    extract_pareto_frontier,
+    filter_peak_tier_costs,
+    log_equate_costs,
+    normalize_cost_index,
+)
 from rank_eval.robustness import confidence_tier, perturbation_bands, spearman_rho, topk_overlap
+
+
+def test_filter_peak_tier_and_huber_equate():
+    tiered = {
+        "agent": {"Opus": ("high", 2.45), "Astra": ("max", 12.0)},
+        "webdev": {"Opus": ("max", 12.97), "Astra": ("max", 9.57)},
+    }
+    filtered = filter_peak_tier_costs(tiered)
+    assert "Opus" not in filtered["agent"]
+    assert filtered["webdev"]["Opus"] == pytest.approx(12.97)
+    assert filtered["agent"]["Astra"] == pytest.approx(12.0)
+
+    # Extreme outlier on one source should be strongly downweighted by Huber-IRLS
+    rel, _ = log_equate_costs(
+        {
+            "s1": {"A": 2.0, "B": 1.0, "C": 0.5},
+            "s2": {"A": 2.0, "B": 1.0, "C": 0.5},
+            "s3": {"A": 2.0, "B": 1.0, "C": 0.5},
+            "s4": {"A": 20.0, "B": 1.0, "C": 0.5},
+        }
+    )
+    assert rel["A"] < 3.0
 
 
 def test_spearman_ties_and_topk_overlap():

@@ -17,7 +17,13 @@ from .normalize import (
     saturate_z,
     zstats,
 )
-from .pareto import extract_pareto_frontier, log_equate_costs, normalize_cost_index
+from .pareto import (
+    DEFAULT_TIER_RANK,
+    extract_pareto_frontier,
+    filter_peak_tier_costs,
+    log_equate_costs,
+    normalize_cost_index,
+)
 from .pipeline import run_evaluation
 from .robustness import (
     confidence_tier,
@@ -29,6 +35,7 @@ from .robustness import (
 from .sanitize import DroppedRecord, SanitizeConfig, filter_records, select_preferred_tier
 
 __all__ = [
+    "DEFAULT_TIER_RANK",
     "DroppedRecord",
     "SanitizeConfig",
     "adaptive_min_items",
@@ -37,6 +44,7 @@ __all__ = [
     "confidence_tier",
     "empirical_bayes_shrink",
     "extract_pareto_frontier",
+    "filter_peak_tier_costs",
     "filter_records",
     "inv_smooth_t",
     "log_equate_costs",
