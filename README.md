@@ -59,6 +59,7 @@ python examples/run_demo.py
 - **32 Models × 8 Dimensions (`10–95` Scale)** with instant browser-side slider weight re-ranking and one-click equal-weight comparison
 - **Static Robustness & Low-Coverage Indicators**: live Spearman `ρ` against baseline/equal weights, per-model confidence tiers (`H`/`M`/`L`) and sampling uncertainty bands, plus muted text styling (plain gray, or muted green for a model's top dimension) when a dimension has fewer samples / lower coverage
 - **Cost-Efficiency Pareto Frontier**: 7-source strict same-tier (peak effort) + Huber-IRLS (`δ=0.5`) log-equated relative cost multiple (`1.00x` pool median); defaults to showing **all** models with complete label placement across weighted score and every dimension (`D1`–`D8`), with one-click toggle to focus on frontier/high-value nodes
+- **Speed vs Intelligence Frontier**: Dual-mode scatter below the cost chart — **Task duration (`1.00x` median, 32/32 models, lower is faster, incl. reasoning length — default)** and **Output speed (`tok/s`, 31/32 models, higher is faster)** — synced to live weights across weighted score and `D1`–`D8` with frontier & focus toggle
 - **Multi-Model & Pool-Average Radar Overlay**, vendor breakdowns, light/dark themes, and EN / 繁中 / 简中 localization
 
 ---
