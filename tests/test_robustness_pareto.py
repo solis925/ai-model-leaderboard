@@ -8,18 +8,24 @@ from rank_eval.pareto import (
     log_equate_costs,
     normalize_cost_index,
 )
-from rank_eval.robustness import confidence_tier, perturbation_bands, spearman_rho, topk_overlap
+from rank_eval.robustness import (
+    confidence_tier,
+    perturbation_bands,
+    sampling_uncertainty_bands,
+    spearman_rho,
+    topk_overlap,
+)
 
 
 def test_filter_peak_tier_and_huber_equate():
     tiered = {
-        "agent": {"Opus": ("high", 2.45), "Astra": ("max", 12.0)},
-        "webdev": {"Opus": ("max", 12.97), "Astra": ("max", 9.57)},
+        "suite_a": {"Atlas-Pro": ("high", 2.45), "Helios-Max": ("max", 12.0)},
+        "suite_b": {"Atlas-Pro": ("max", 12.97), "Helios-Max": ("max", 9.57)},
     }
     filtered = filter_peak_tier_costs(tiered)
-    assert "Opus" not in filtered["agent"]
-    assert filtered["webdev"]["Opus"] == pytest.approx(12.97)
-    assert filtered["agent"]["Astra"] == pytest.approx(12.0)
+    assert "Atlas-Pro" not in filtered["suite_a"]
+    assert filtered["suite_b"]["Atlas-Pro"] == pytest.approx(12.97)
+    assert filtered["suite_a"]["Helios-Max"] == pytest.approx(12.0)
 
     # Extreme outlier on one source should be strongly downweighted by Huber-IRLS
     rel, _ = log_equate_costs(
@@ -85,3 +91,37 @@ def test_relative_cost_index_and_pareto_dominance():
         {"model": "Overpriced", "x": 8.0, "y": 84.0},
     ]
     assert extract_pareto_frontier(pts) == ["CheapLow", "SweetSpot", "Flagship"]
+
+
+def test_pareto_and_robustness_edge_cases():
+    # Negative custom tier ranks must not KeyError
+    neg_tiered = {"b1": {"M1": ("fallback", 1.5)}, "b2": {"M1": (-2, 2.0)}}
+    res = filter_peak_tier_costs(neg_tiered, tier_rank={"fallback": -1})
+    assert res == {"b1": {"M1": 1.5}}
+
+    # Disconnected cost sources & empty inputs
+    assert log_equate_costs({}) == ({}, {})
+    rel_disc, _ = log_equate_costs({"s1": {"A": 2.0, "B": 1.0}, "s2": {"C": 4.0, "D": 2.0}})
+    assert rel_disc["A"] / rel_disc["B"] == pytest.approx(2.0, rel=1e-3)
+    assert rel_disc["C"] / rel_disc["D"] == pytest.approx(2.0, rel=1e-3)
+
+    # Non-finite points skipped cleanly in Pareto frontier
+    pts_bad = [
+        {"model": "BadX", "x": float("nan"), "y": 99.0},
+        {"model": "BadY", "x": 0.1, "y": float("inf")},
+        {"model": "Valid", "x": 1.0, "y": 75.0},
+    ]
+    assert extract_pareto_frontier(pts_bad) == ["Valid"]
+
+    # Constant vs varying vectors in spearman_rho -> 0.0; both constant -> 1.0
+    const = {"A": 50.0, "B": 50.0, "C": 50.0}
+    varying = {"A": 90.0, "B": 70.0, "C": 50.0}
+    assert spearman_rho(const, const) == pytest.approx(1.0)
+    assert spearman_rho(const, varying) == pytest.approx(0.0)
+    assert spearman_rho({"A": 1.0, "B": 2.0}, {"A": 1.0, "B": 2.0}) is None
+
+    # Negative multiplier guards
+    with pytest.raises(ValueError):
+        perturbation_bands({}, {}, {}, {}, delta_sigma=-0.1)
+    with pytest.raises(ValueError):
+        sampling_uncertainty_bands({}, {}, {}, {}, z_mult=-1.0)

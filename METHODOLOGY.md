@@ -1,6 +1,8 @@
 # Statistical Methodology (V2)
 
-This document specifies the V2 mathematical pipeline implemented in `src/rank_eval/`, prioritizing first-principles fairness, zero cross-dimension imputation leakage, and transparent interpretability on a symmetric `[10, 95]` scale.
+This document specifies the V2 mathematical pipeline implemented in `src/rank_eval/`, prioritizing first-principles fairness, zero cross-dimension imputation leakage, dual-frontier Cost/Speed Pareto analysis, and transparent interpretability on a symmetric `[10, 95]` scale.
+
+![Rank-Consistency Eval Architecture](docs/pipeline_overview.svg)
 
 ---
 
@@ -62,5 +64,11 @@ Overall composite scores are the direct weighted arithmetic mean of $S_{d,m}$ ac
 
 1. **Anchor-Aligned Integer Weighting**: Items inside dimension $d$ are ranked against the dimension anchor via non-parametric top-weighted rank consistency with competition tie-breaking (`minranks_desc`), assigning contiguous integers $N, \dots, 1$.
 2. **Multi-Source Log-Domain Cost Index (Strict Same-Tier + Huber-IRLS)**: Before equating costs across sub-boards, every model is strictly locked to its **peak reasoning tier** within each source (`max > xhigh > persistent > high > medium > low > default`; lower/unlabeled tiers are excluded when a higher tier exists, preventing `3–10×` effort-budget dilution). Across heterogeneous cost benchmarks $c_{s,m} > 0$, iterative two-way additive equating in $\log c_{s,m}$ with Huber-IRLS (`δ = 0.5`, full weight inside `~0.61x–1.65x`, linear downweighting on extreme single-source outliers) eliminates per-source baseline shifts from partial coverage while staying robust against cost spikes, scaled so pool median $= 1.00\text{x}$. The Pareto frontier extracts non-dominated models in $O(N \log N)$.
-3. **Speed vs Intelligence Frontier**: Two complementary views are plotted alongside cost: **output throughput (`tok/s`)** from peak-aligned standard endpoint speed (with end-to-end measured fallback for missing models, unmeasured omitted) where higher is faster, and **relative task duration (`1.00x` pool median)** equated across four multi-source end-to-end latency/elapsed-time benchmarks via strict peak-tier Huber-IRLS (`δ = 0.5`) log-domain equating (capturing both reasoning token budget and decoding speed) where lower is faster.
-3. **Finite-Population Uncertainty & Weight Sensitivity**: Missing-item variance inside dimension $d$ induces a finite-population standard error $\text{SE}_{d,m} \propto \sqrt{(1 - p_{d,m}) \sum w_i^2 / (\sum w_i)^2}$, propagated through exact inverse mapping `inv_smooth_t` and `map_smooth_t` to yield `[score_lo, score_hi]` alongside tie-aware Spearman $\rho$ vs equal weights.
+3. **Dual-Mode Speed vs Intelligence Frontier (`pareto.py`)**: Two complementary non-dominated frontiers are extracted in $O(N \log N)$ via `extract_speed_frontier(..., lower_is_better=...)`:
+   - **Relative Task Duration (`lower_is_better=True`, default)**: Multi-source end-to-end latency/elapsed-time benchmarks are equated via Huber-IRLS (`δ = 0.5`) in log space (`log_equate_latency`) to a `1.00x` pool median (capturing both reasoning token budget and decoding speed). Lower is faster.
+   - **Output Throughput (`lower_is_better=False`)**: Peak-aligned output speed (`tok/s`), where higher is faster. Non-finite or non-positive measurements are excluded automatically.
+4. **Dual-Frontier Sweetspots (`find_dual_frontier_sweetspots`)**: To distinguish extreme low-cost/low-score endpoints from high-value all-rounders, the engine intersects Cost and Speed frontiers and checks pool medians:
+   - **Dual Frontier**: $F_{\text{dual}} = F_{\text{cost}} \cap F_{\text{speed}}$ (non-dominated on both axes).
+   - **Median Sweetspots**: Models with complete valid `(score, cost, latency)` satisfying $S_m \ge \operatorname{med}(S)$, $C_m \le \operatorname{med}(C)$, and $L_m \le \operatorname{med}(L)$ (or $\ge$ when using throughput).
+   - **Gold Sweetspots**: $F_{\text{dual}} \cap \text{MedianSweetspots}$, identifying frontier models that outperform the pool median across all three axes simultaneously.
+5. **Finite-Population Uncertainty & Preset Weight Sensitivity (`robustness.py`)**: Missing-item variance inside dimension $d$ induces a finite-population standard error $\text{SE}_{d,m} \propto \sqrt{(1 - p_{d,m}) \sum w_i^2 / (\sum w_i)^2}$, propagated through exact inverse mapping `inv_smooth_t` and `map_smooth_t` to yield `[score_lo, score_hi]` alongside tie-aware Spearman $\rho$ vs equal weights. Additionally, `evaluate_preset_sensitivity` evaluates custom scenario weight presets against the baseline via a symmetric pairwise Spearman $\rho$ matrix and Top-$K$ overlap diagnostics.

@@ -53,6 +53,22 @@ def has_blocked_marker(text: str, markers: tuple[str, ...]) -> str | None:
     return None
 
 
+def _clean_str(val: Any) -> str:
+    return "" if val is None else str(val).strip()
+
+
+def _safe_games(val: Any) -> int:
+    if val is None or isinstance(val, bool):
+        return 0
+    if isinstance(val, (int, float)):
+        return int(val) if math.isfinite(val) and val > 0 else 0
+    try:
+        parsed = float(str(val).strip())
+    except ValueError:
+        return 0
+    return int(parsed) if math.isfinite(parsed) and parsed > 0 else 0
+
+
 def filter_records(
     records: list[dict[str, Any]],
     cfg: SanitizeConfig | None = None,
@@ -63,9 +79,10 @@ def filter_records(
     dropped: list[DroppedRecord] = []
 
     for rec in records:
-        model = str(rec.get("model", "")).strip()
-        model_id = str(rec.get("model_id", model)).strip()
-        item = str(rec.get("item", "")).strip()
+        model = _clean_str(rec.get("model"))
+        raw_mid = rec.get("model_id")
+        model_id = model if raw_mid is None else _clean_str(raw_mid)
+        item = _clean_str(rec.get("item"))
         score = rec.get("score")
 
         if not model or not item:
@@ -87,11 +104,18 @@ def filter_records(
             dropped.append(DroppedRecord(model, item, "doubtful"))
             continue
 
-        if not isinstance(score, (int, float)) or isinstance(score, bool) or not math.isfinite(score):
+        if (
+            not isinstance(score, (int, float))
+            or isinstance(score, bool)
+            or not math.isfinite(score)
+        ):
             dropped.append(DroppedRecord(model, item, "invalid_score"))
             continue
 
-        kept.append(dict(rec))
+        clean_rec = dict(rec)
+        clean_rec["model"] = model
+        clean_rec["item"] = item
+        kept.append(clean_rec)
 
     return kept, dropped
 
@@ -110,7 +134,7 @@ def select_preferred_tier(
 
     grouped: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for rec in records:
-        key = (str(rec["item"]), str(rec["model"]))
+        key = (_clean_str(rec.get("item")), _clean_str(rec.get("model")))
         grouped.setdefault(key, []).append(rec)
 
     selected: dict[tuple[str, str], float] = {}
@@ -119,8 +143,8 @@ def select_preferred_tier(
             cands,
             key=lambda r: (
                 1 if (cfg.prefer_non_provisional and bool(r.get("provisional"))) else 0,
-                tier_rank.get(str(r.get("tier", "default")).lower(), len(tier_rank)),
-                -(int(r.get("games") or 0)),
+                tier_rank.get(_clean_str(r.get("tier") or "default").lower(), len(tier_rank)),
+                -_safe_games(r.get("games")),
                 -float(r["score"]),
             ),
         )

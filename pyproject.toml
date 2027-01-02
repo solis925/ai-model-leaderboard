@@ -4,11 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rank-consistency-eval"
-version = "0.2.0"
-description = "Peak-aligned multi-benchmark evaluation, within-dimension equating & Empirical Bayes shrinkage, symmetric dynamic [10, 95] smooth T-scores, multi-source log-equated Cost-Pareto indexing, and finite-population robustness analysis."
+version = "0.3.0"
+description = "Peak-aligned multi-benchmark evaluation, within-dimension equating & Empirical Bayes shrinkage, symmetric dynamic [10, 95] smooth T-scores, Cost & Speed Dual-Frontier analysis, and finite-population robustness."
 readme = "README.md"
+license = {text = "MIT"}
 requires-python = ">=3.10"
 dependencies = []
+
+[project.scripts]
+rank-eval = "rank_eval.pipeline:main"
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "ruff>=0.4"]

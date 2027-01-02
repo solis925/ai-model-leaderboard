@@ -4,6 +4,7 @@ import pytest
 
 from rank_eval.consistency import (
     assign_rank_weights,
+    minranks_desc,
     reorder_weights_by_coverage,
     top_weighted_rank_consistency,
 )
@@ -54,3 +55,18 @@ def test_coverage_reordering_preserves_contiguous_integers_on_add_remove():
     w2 = reorder_weights_by_coverage(["full_item", "mid_item"], base_w, obs, 6)
     assert sorted(w2.values()) == [1, 2]
     assert w2["full_item"] == 2
+
+
+def test_minranks_ties_nan_and_empty_inputs():
+    ranks = minranks_desc({"A": 90.0, "B": 90.0, "C": 70.0, "Bad": float("nan")})
+    assert ranks == {"A": 1.0, "B": 1.0, "C": 3.0}
+    assert minranks_desc({}) == {}
+
+    # Duplicate pool entries and non-finite scores are handled deterministically
+    a = {"M1": 90.0, "M2": 80.0, "M3": 70.0, "M4": 60.0, "Bad": float("nan")}
+    b = {"M1": 90.0, "M2": 80.0, "M3": 70.0, "M4": 60.0, "Bad": 10.0}
+    assert top_weighted_rank_consistency(
+        a, b, pool=["M1", "M1", "M2", "M3", "M4"]
+    ) == pytest.approx(1.0)
+    assert assign_rank_weights("anchor", {}, []) == {}
+    assert reorder_weights_by_coverage([], {}, {}, 0) == {}

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections import defaultdict
 from dataclasses import dataclass
 
@@ -40,12 +41,20 @@ def two_phase_hybrid_impute(
     Phase 1 reads only the frozen raw normalized snapshot `_true_z` so imputed values
     never contaminate other imputed cells regardless of dictionary iteration order.
     """
-    # Freeze raw normalized scores cleanly before any write occurs
-    true_z = {item: dict(scores) for item, scores in norm_matrix.items()}
+    # Freeze raw normalized scores cleanly before any write occurs (finite entries only)
+    cands = list(dict.fromkeys(candidates))
+    true_z = {
+        item: {
+            m: float(v)
+            for m, v in scores.items()
+            if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+        }
+        for item, scores in norm_matrix.items()
+    }
 
     # Global model baseline across all observed items
     model_level: dict[str, float] = {}
-    for m in candidates:
+    for m in cands:
         vals = [scores[m] for scores in true_z.values() if m in scores]
         model_level[m] = sum(vals) / len(vals) if vals else 0.0
 
@@ -60,7 +69,7 @@ def two_phase_hybrid_impute(
 
     for item in sorted(true_z.keys()):
         dims_for_item = item_to_dims.get(item) or []
-        for m in candidates:
+        for m in cands:
             if m in true_z[item]:
                 continue
 

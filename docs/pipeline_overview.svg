@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 460" width="1120" height="460" role="img" aria-labelledby="title desc">
+  <title id="title">Rank-Consistency Eval V2 Architecture Overview</title>
+  <desc id="desc">Deterministic statistical pipeline: Anti-Contamination Filtering, Within-Dimension Equating and Empirical Bayes Shrinkage, Symmetric Smooth-T Scoring, Cost and Speed Dual Frontier Analysis, and Robustness Diagnostics.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0B1220"/>
+      <stop offset="100%" stop-color="#13203A"/>
+    </linearGradient>
+    <linearGradient id="cardBlue" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#162947"/>
+      <stop offset="100%" stop-color="#101E36"/>
+    </linearGradient>
+    <linearGradient id="cardTeal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#11343D"/>
+      <stop offset="100%" stop-color="#0D252E"/>
+    </linearGradient>
+    <linearGradient id="cardAmber" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#332614"/>
+      <stop offset="100%" stop-color="#241B0F"/>
+    </linearGradient>
+    <linearGradient id="cardPurple" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#251D44"/>
+      <stop offset="100%" stop-color="#1A1533"/>
+    </linearGradient>
+    <marker id="arrowCyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38BDF8"/>
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#FBBF24"/>
+    </marker>
+    <marker id="arrowGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34D399"/>
+    </marker>
+    <style>
+      .f { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+      .h1 { fill: #F8FAFC; font-size: 20px; font-weight: 700; letter-spacing: 0.3px; }
+      .sub { fill: #94A3B8; font-size: 12.5px; font-weight: 500; }
+      .step { fill: #38BDF8; font-size: 11px; font-weight: 700; letter-spacing: 0.9px; }
+      .stepA { fill: #FBBF24; font-size: 11px; font-weight: 700; letter-spacing: 0.9px; }
+      .stepG { fill: #34D399; font-size: 11px; font-weight: 700; letter-spacing: 0.9px; }
+      .stepP { fill: #C084FC; font-size: 11px; font-weight: 700; letter-spacing: 0.9px; }
+      .ct { fill: #F1F5F9; font-size: 14.5px; font-weight: 700; }
+      .cb { fill: #CBD5E1; font-size: 11.5px; }
+      .mod { fill: #7DD3FC; font-size: 11px; font-weight: 600; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      .modA { fill: #FDE68A; font-size: 11px; font-weight: 600; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      .modG { fill: #6EE7B7; font-size: 11px; font-weight: 600; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      .modP { fill: #E9D5FF; font-size: 11px; font-weight: 600; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      .pill { fill: #0F172A; stroke: #334155; stroke-width: 1; }
+      .pillT { fill: #E2E8F0; font-size: 11px; font-weight: 600; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1120" height="460" rx="16" fill="url(#bg)" stroke="#1E293B" stroke-width="2"/>
+  <text x="32" y="40" class="f h1">Rank-Consistency Eval — Statistical &amp; Dual-Frontier Pipeline</text>
+  <text x="32" y="60" class="f sub">Zero Runtime Dependencies · Peak-Tier Alignment · Zero Cross-Dimension Leakage · Cost &amp; Speed Pareto Sweetspots</text>
+
+  <!-- Stage 1 -->
+  <rect x="32" y="84" width="322" height="154" rx="12" fill="url(#cardBlue)" stroke="#38BDF8" stroke-opacity="0.45" stroke-width="1.5"/>
+  <text x="50" y="108" class="f step">STAGE 1 · ANTI-CONTAMINATION</text>
+  <text x="50" y="130" class="f ct">Sanitize &amp; Peak-Tier Collapse</text>
+  <text x="50" y="154" class="f cb">• Drop hidden IDs, preview/gray &amp; doubtful slices</text>
+  <text x="50" y="174" class="f cb">• Unify peak non-provisional reasoning tier</text>
+  <text x="50" y="194" class="f cb">• Priority: max &gt; xhigh &gt; persistent &gt; high &gt; low</text>
+  <rect x="50" y="207" width="110" height="20" rx="6" class="pill"/>
+  <text x="62" y="221" class="mod">sanitize.py</text>
+
+  <!-- Stage 2 -->
+  <rect x="398" y="84" width="324" height="154" rx="12" fill="url(#cardBlue)" stroke="#38BDF8" stroke-opacity="0.45" stroke-width="1.5"/>
+  <text x="416" y="108" class="f step">STAGE 2 · WITHIN-DIM EQUATING</text>
+  <text x="416" y="130" class="f ct">Zero-Leakage Equating &amp; EB</text>
+  <text x="416" y="154" class="f cb">• Subset Z-score + 2.5·tanh(z/2.5) saturation</text>
+  <text x="416" y="174" class="f cb">• Two-way additive equating strictly inside dim</text>
+  <text x="416" y="194" class="f cb">• Dynamic Empirical Bayes κ ∈ [0.05, 0.35]</text>
+  <rect x="416" y="207" width="212" height="20" rx="6" class="pill"/>
+  <text x="428" y="221" class="mod">normalize.py · equate.py</text>
+
+  <!-- Stage 3 -->
+  <rect x="766" y="84" width="322" height="154" rx="12" fill="url(#cardBlue)" stroke="#38BDF8" stroke-opacity="0.45" stroke-width="1.5"/>
+  <text x="784" y="108" class="f step">STAGE 3 · SYMMETRIC SMOOTH-T</text>
+  <text x="784" y="130" class="f ct">Dynamic [10, 95] Calibration</text>
+  <text x="784" y="154" class="f cb">• Linear core inside L = clip(q90(|z|), 1.2, 1.8)</text>
+  <text x="784" y="174" class="f cb">• Smooth bounded tails centered at mid = 52.5</text>
+  <text x="784" y="194" class="f cb">• Anchor-aligned integer rank weights (N..1)</text>
+  <rect x="784" y="207" width="242" height="20" rx="6" class="pill"/>
+  <text x="796" y="221" class="mod">normalize.py · consistency.py</text>
+
+  <!-- Track A: Dual Frontier -->
+  <rect x="32" y="274" width="322" height="148" rx="12" fill="url(#cardAmber)" stroke="#FBBF24" stroke-opacity="0.5" stroke-width="1.5"/>
+  <text x="50" y="298" class="f stepA">TRACK A · DUAL-FRONTIER PARETO</text>
+  <text x="50" y="320" class="f ct">Cost &amp; Dual-Mode Speed Frontier</text>
+  <text x="50" y="344" class="f cb">• Huber-IRLS log equating → 1.00x cost &amp; latency</text>
+  <text x="50" y="364" class="f cb">• Speed modes: Latency (←) &amp; Throughput tok/s (→)</text>
+  <text x="50" y="384" class="f cb">• Cost ∩ Speed dual frontier &amp; gold sweetspots</text>
+  <rect x="50" y="395" width="98" height="20" rx="6" class="pill"/>
+  <text x="62" y="409" class="modA">pareto.py</text>
+
+  <!-- Track B: Robustness -->
+  <rect x="398" y="274" width="324" height="148" rx="12" fill="url(#cardPurple)" stroke="#C084FC" stroke-opacity="0.5" stroke-width="1.5"/>
+  <text x="416" y="298" class="f stepP">TRACK B · ROBUSTNESS &amp; PRESETS</text>
+  <text x="416" y="320" class="f ct">Sampling SE &amp; Scenario Stability</text>
+  <text x="416" y="344" class="f cb">• Finite-population SE via exact inv_smooth_t</text>
+  <text x="416" y="364" class="f cb">• Tie-aware Spearman ρ &amp; H / M / L tiers</text>
+  <text x="416" y="384" class="f cb">• Multi-preset weight sensitivity matrix</text>
+  <rect x="416" y="395" width="128" height="20" rx="6" class="pill"/>
+  <text x="428" y="409" class="modP">robustness.py</text>
+
+  <!-- Stage 4: CLI & Output -->
+  <rect x="766" y="274" width="322" height="148" rx="12" fill="url(#cardTeal)" stroke="#34D399" stroke-opacity="0.55" stroke-width="1.5"/>
+  <text x="784" y="298" class="f stepG">STAGE 4 · CLI &amp; DELIVERY</text>
+  <text x="784" y="320" class="f ct">Deterministic CLI &amp; Static Site</text>
+  <text x="784" y="344" class="f cb">• rank-eval CLI: JSON / Markdown / CSV &amp; --top</text>
+  <text x="784" y="364" class="f cb">• Reproducible synthetic benchmarks &amp; pytest CI</text>
+  <text x="784" y="384" class="f cb">• Zero-backend interactive web leaderboard</text>
+  <rect x="784" y="395" width="218" height="20" rx="6" class="pill"/>
+  <text x="796" y="409" class="modG">pipeline.py · rank-eval CLI</text>
+
+  <!-- Connectors -->
+  <path d="M 354 161 L 392 161" stroke="#38BDF8" stroke-width="2" fill="none" marker-end="url(#arrowCyan)"/>
+  <path d="M 722 161 L 760 161" stroke="#38BDF8" stroke-width="2" fill="none" marker-end="url(#arrowCyan)"/>
+  <path d="M 885 238 L 885 256 L 193 256 L 193 268" stroke="#38BDF8" stroke-width="1.8" fill="none" marker-end="url(#arrowCyan)"/>
+  <path d="M 560 256 L 560 268" stroke="#38BDF8" stroke-width="1.8" fill="none" marker-end="url(#arrowCyan)"/>
+  <path d="M 965 238 L 965 268" stroke="#34D399" stroke-width="2" fill="none" marker-end="url(#arrowGreen)"/>
+  <path d="M 722 348 L 760 348" stroke="#34D399" stroke-width="2" fill="none" marker-end="url(#arrowGreen)"/>
+  <path d="M 193 422 L 193 442 L 885 442 L 885 428" stroke="#FBBF24" stroke-width="1.8" fill="none" marker-end="url(#arrowAmber)"/>
+</svg>

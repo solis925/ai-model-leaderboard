@@ -8,8 +8,15 @@ from typing import Any
 from .normalize import inv_smooth_t, logistic_compress, map_smooth_t
 
 
+def _is_finite_num(val: object) -> bool:
+    return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(val)
+
+
 def _avg_ranks(values: dict[str, float]) -> dict[str, float]:
-    ordered = sorted(values.items(), key=lambda kv: (-kv[1], kv[0]))
+    ordered = sorted(
+        ((k, float(v)) for k, v in values.items() if _is_finite_num(v)),
+        key=lambda kv: (-kv[1], kv[0]),
+    )
     ranks: dict[str, float] = {}
     i = 0
     while i < len(ordered):
@@ -25,7 +32,11 @@ def _avg_ranks(values: dict[str, float]) -> dict[str, float]:
 
 def spearman_rho(scores_a: dict[str, float], scores_b: dict[str, float]) -> float | None:
     """Compute tie-aware Spearman rank correlation coefficient in [-1, 1]."""
-    common = [k for k in scores_a if k in scores_b]
+    common = [
+        k
+        for k in scores_a
+        if k in scores_b and _is_finite_num(scores_a[k]) and _is_finite_num(scores_b[k])
+    ]
     n = len(common)
     if n < 3:
         return None
@@ -38,18 +49,32 @@ def spearman_rho(scores_a: dict[str, float], scores_b: dict[str, float]) -> floa
     db = sum((rb[k] - mb) ** 2 for k in common)
     den = math.sqrt(da * db)
     if den <= 1e-12:
-        return 1.0
+        return 1.0 if (da <= 1e-12 and db <= 1e-12) else 0.0
     return max(-1.0, min(1.0, num / den))
 
 
 def topk_overlap(scores_a: dict[str, float], scores_b: dict[str, float], k: int = 10) -> int:
     """Count shared models among the top-k highest-scoring entries."""
-    common = set(scores_a) & set(scores_b)
+    common = {
+        m
+        for m in scores_a
+        if m in scores_b and _is_finite_num(scores_a[m]) and _is_finite_num(scores_b[m])
+    }
     if not common or k <= 0:
         return 0
     k_eff = min(k, len(common))
-    top_a = {m for m, _ in sorted(((m, scores_a[m]) for m in common), key=lambda x: (-x[1], x[0]))[:k_eff]}
-    top_b = {m for m, _ in sorted(((m, scores_b[m]) for m in common), key=lambda x: (-x[1], x[0]))[:k_eff]}
+    top_a = {
+        m
+        for m, _ in sorted(((m, float(scores_a[m])) for m in common), key=lambda x: (-x[1], x[0]))[
+            :k_eff
+        ]
+    }
+    top_b = {
+        m
+        for m, _ in sorted(((m, float(scores_b[m])) for m in common), key=lambda x: (-x[1], x[0]))[
+            :k_eff
+        ]
+    }
     return len(top_a & top_b)
 
 
@@ -84,8 +109,16 @@ def perturbation_bands(
     dims = list(dim_weights.keys())
     baseline: dict[str, float] = {}
     for m, dmap in dim_scores.items():
-        num = sum(dim_weights[d] * dmap[d] for d in dims if d in dmap and (dim_weights[d] or 0) > 0)
-        den = sum(dim_weights[d] for d in dims if d in dmap and (dim_weights[d] or 0) > 0)
+        num = sum(
+            dim_weights[d] * float(dmap[d])
+            for d in dims
+            if d in dmap and _is_finite_num(dmap[d]) and (dim_weights[d] or 0) > 0
+        )
+        den = sum(
+            dim_weights[d]
+            for d in dims
+            if d in dmap and _is_finite_num(dmap[d]) and (dim_weights[d] or 0) > 0
+        )
         if den > 0:
             baseline[m] = num / den
 
@@ -94,13 +127,14 @@ def perturbation_bands(
         lo_num = hi_num = den = 0.0
         for d in dims:
             w = dim_weights.get(d, 0.0) or 0.0
-            if w <= 0 or d not in dim_scores[m]:
+            if w <= 0 or d not in dim_scores[m] or not _is_finite_num(dim_scores[m][d]):
                 continue
-            s0 = dim_scores[m][d]
+            s0 = float(dim_scores[m][d])
             alpha = max(0.0, min(1.0, imputed_weight_frac.get(m, {}).get(d, 0.0)))
             meta = dim_meta.get(d)
             if meta and alpha > 0:
-                mu, sd = float(meta["z_mu"]), float(meta["z_sd"])
+                mu = float(meta.get("z_mu", 0.0))
+                sd = float(meta.get("z_sd", 1.0))
                 z0 = inv_logistic_compress(s0, mu, sd)
                 lo_num += w * logistic_compress(z0 - delta_sigma * alpha, mu, sd)
                 hi_num += w * logistic_compress(z0 + delta_sigma * alpha, mu, sd)
@@ -131,11 +165,22 @@ def sampling_uncertainty_bands(
     z_mult: float = 1.0,
 ) -> dict[str, dict[str, Any]]:
     """Propagate finite-population dimension SEs through exact `inv_smooth_t` / `map_smooth_t`."""
+    if z_mult < 0:
+        raise ValueError("z_mult must be non-negative")
+
     dims = list(dim_weights.keys())
     baseline: dict[str, float] = {}
     for m, dmap in dim_scores.items():
-        num = sum(dim_weights[d] * dmap[d] for d in dims if d in dmap and (dim_weights[d] or 0) > 0)
-        den = sum(dim_weights[d] for d in dims if d in dmap and (dim_weights[d] or 0) > 0)
+        num = sum(
+            dim_weights[d] * float(dmap[d])
+            for d in dims
+            if d in dmap and _is_finite_num(dmap[d]) and (dim_weights[d] or 0) > 0
+        )
+        den = sum(
+            dim_weights[d]
+            for d in dims
+            if d in dmap and _is_finite_num(dmap[d]) and (dim_weights[d] or 0) > 0
+        )
         if den > 0:
             baseline[m] = num / den
 
@@ -149,10 +194,11 @@ def sampling_uncertainty_bands(
         lo_num = hi_num = den = 0.0
         for d in dims:
             w = dim_weights.get(d, 0.0) or 0.0
-            if w <= 0 or d not in dim_scores[m]:
+            if w <= 0 or d not in dim_scores[m] or not _is_finite_num(dim_scores[m][d]):
                 continue
-            s0 = dim_scores[m][d]
-            se = max(0.0, float(dim_se.get(d, {}).get(m, 0.0))) * z_mult
+            s0 = float(dim_scores[m][d])
+            raw_se = dim_se.get(d, {}).get(m, 0.0)
+            se = (max(0.0, float(raw_se)) * z_mult) if _is_finite_num(raw_se) else 0.0
             if se > 0:
                 z0 = inv_smooth_t(s0, mid=mid, cap=cap, s=s, l_lim=l_lim)
                 lo_num += w * map_smooth_t(z0 - se, mid=mid, cap=cap, s=s, l_lim=l_lim)
@@ -173,3 +219,89 @@ def sampling_uncertainty_bands(
             "rank_band": [r_best, r_worst],
         }
     return out
+
+
+def _weighted_composite(
+    dim_scores: dict[str, dict[str, float]],
+    weights: dict[str, float],
+) -> dict[str, float]:
+    dims = [d for d, w in weights.items() if _is_finite_num(w) and float(w) > 0.0]
+    out: dict[str, float] = {}
+    for model, dmap in dim_scores.items():
+        num = 0.0
+        den = 0.0
+        for d in dims:
+            val = dmap.get(d)
+            if _is_finite_num(val):
+                w = float(weights[d])
+                num += w * float(val)
+                den += w
+        if den > 0.0:
+            out[model] = num / den
+    return out
+
+
+def evaluate_preset_sensitivity(
+    dim_scores: dict[str, dict[str, float]],
+    baseline_weights: dict[str, float],
+    presets: dict[str, dict[str, float]],
+    *,
+    top_k: int = 5,
+) -> dict[str, Any]:
+    """Evaluate ranking stability across named scenario weight presets vs a baseline.
+
+    Computes tie-aware Spearman rank correlation and Top-K overlap against the baseline
+    alongside a symmetric pairwise Spearman matrix across all scenarios.
+    """
+    if top_k <= 0:
+        raise ValueError("top_k must be a positive integer")
+
+    base_scores = _weighted_composite(dim_scores, baseline_weights)
+    scenarios: dict[str, dict[str, float]] = {"baseline": base_scores}
+    preset_rankings: dict[str, list[str]] = {}
+    rho_vs_base: dict[str, float | None] = {}
+    topk_vs_base: dict[str, int] = {}
+    top1_model: dict[str, str | None] = {}
+
+    for name, w_map in presets.items():
+        p_scores = _weighted_composite(dim_scores, w_map)
+        scenarios[name] = p_scores
+        ordered = [m for m, _ in sorted(p_scores.items(), key=lambda kv: (-kv[1], kv[0]))]
+        preset_rankings[name] = ordered
+        top1_model[name] = ordered[0] if ordered else None
+        rho = spearman_rho(base_scores, p_scores)
+        rho_vs_base[name] = round(rho, 4) if rho is not None else None
+        topk_vs_base[name] = topk_overlap(base_scores, p_scores, k=top_k)
+
+    names = list(scenarios.keys())
+    pairwise: dict[str, dict[str, float | None]] = {n: {} for n in names}
+    for i, na in enumerate(names):
+        for j, nb in enumerate(names):
+            if i == j:
+                pairwise[na][nb] = 1.0 if len(scenarios[na]) >= 3 else None
+            elif j > i:
+                r = spearman_rho(scenarios[na], scenarios[nb])
+                val = round(r, 4) if r is not None else None
+                pairwise[na][nb] = val
+                pairwise[nb][na] = val
+
+    valid_rhos = [(n, r) for n, r in rho_vs_base.items() if r is not None]
+    if valid_rhos:
+        min_name, min_rho = min(valid_rhos, key=lambda item: (item[1], item[0]))
+        mean_rho = round(sum(r for _, r in valid_rhos) / len(valid_rhos), 4)
+    else:
+        min_name, min_rho, mean_rho = None, None, None
+
+    return {
+        "top_k": top_k,
+        "spearman_vs_baseline": rho_vs_base,
+        "topk_overlap_vs_baseline": topk_vs_base,
+        "top1_model": top1_model,
+        "preset_rankings": preset_rankings,
+        "pairwise_spearman": pairwise,
+        "summary": {
+            "min_rho_vs_baseline": min_rho,
+            "mean_rho_vs_baseline": mean_rho,
+            "most_divergent_preset": min_name,
+        },
+    }

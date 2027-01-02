@@ -5,9 +5,13 @@ from __future__ import annotations
 import math
 
 
+def _is_finite_num(val: object) -> bool:
+    return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(val)
+
+
 def zstats(values: list[float]) -> tuple[float, float]:
     """Compute population mean and standard deviation safely (returns sd=1.0 when constant)."""
-    finite = [float(v) for v in values if v is not None and math.isfinite(v)]
+    finite = [float(v) for v in values if _is_finite_num(v)]
     if not finite:
         return 0.0, 1.0
     if len(finite) == 1:
@@ -23,24 +27,28 @@ def normalize_items(
     candidates: list[str],
 ) -> dict[str, dict[str, float]]:
     """Z-score normalize every evaluation item within the candidate model pool."""
-    cset = set(candidates)
+    cands = list(dict.fromkeys(candidates))
     normed: dict[str, dict[str, float]] = {}
     for item, scores in raw_matrix.items():
-        pool_vals = [float(scores[m]) for m in candidates if m in scores and math.isfinite(scores[m])]
+        pool_vals = [
+            float(scores[m]) for m in cands if m in scores and _is_finite_num(scores[m])
+        ]
         if len(pool_vals) < 2:
             continue
         mu, sd = zstats(pool_vals)
         normed[item] = {
             m: (float(scores[m]) - mu) / sd
-            for m in cset
-            if m in scores and math.isfinite(scores[m])
+            for m in cands
+            if m in scores and _is_finite_num(scores[m])
         }
     return normed
 
 
 def logistic_compress(value: float, mu: float = 0.0, sd: float = 1.0) -> float:
     """Compress z-scores smoothly into (1, 100) with numerical overflow protection."""
-    safe_sd = sd if sd > 1e-12 else 1.0
+    if not math.isfinite(value) or not math.isfinite(mu):
+        return math.nan
+    safe_sd = sd if (math.isfinite(sd) and sd > 1e-12) else 1.0
     t = max(-40.0, min(40.0, (value - mu) / safe_sd))
     return 1.0 + 99.0 / (1.0 + math.exp(-t))
 
@@ -94,6 +102,8 @@ def inv_smooth_t(
     l_lim: float = 1.638,
 ) -> float:
     """Exact inverse of `map_smooth_t` with tail clamping."""
+    if s <= 0:
+        raise ValueError("s must be positive")
     u = float(score) - mid
     au = abs(u)
     lin = s * l_lim

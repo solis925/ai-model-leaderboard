@@ -2,10 +2,19 @@
 
 from __future__ import annotations
 
+import math
+
+
+def _is_finite_num(val: object) -> bool:
+    return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(val)
+
 
 def _desc_avg_ranks(scores: dict[str, float]) -> dict[str, float]:
     """Compute descending ranks with average rank on exact ties."""
-    ordered = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))
+    ordered = sorted(
+        ((k, float(v)) for k, v in scores.items() if _is_finite_num(v)),
+        key=lambda kv: (-kv[1], kv[0]),
+    )
     ranks: dict[str, float] = {}
     i = 0
     while i < len(ordered):
@@ -21,7 +30,10 @@ def _desc_avg_ranks(scores: dict[str, float]) -> dict[str, float]:
 
 def minranks_desc(scores: dict[str, float]) -> dict[str, float]:
     """Compute descending competition ranks (highest rank `i+1` on ties)."""
-    ordered = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))
+    ordered = sorted(
+        ((k, float(v)) for k, v in scores.items() if _is_finite_num(v)),
+        key=lambda kv: (-kv[1], kv[0]),
+    )
     ranks: dict[str, float] = {}
     i = 0
     while i < len(ordered):
@@ -49,9 +61,17 @@ def top_weighted_rank_consistency(
     fewer than `min_common` models overlap.
     """
     if pool is None:
-        common = [m for m in anchor_scores if m in target_scores]
+        raw_common = [m for m in anchor_scores if m in target_scores]
     else:
-        common = [m for m in pool if m in anchor_scores and m in target_scores]
+        raw_common = list(
+            dict.fromkeys(m for m in pool if m in anchor_scores and m in target_scores)
+        )
+
+    common = [
+        m
+        for m in raw_common
+        if _is_finite_num(anchor_scores[m]) and _is_finite_num(target_scores[m])
+    ]
 
     if len(common) < min_common:
         return None
@@ -82,7 +102,7 @@ def assign_rank_weights(
     """Rank all items within a dimension by 1/r consistency with `anchor_item` -> N..1 weights."""
     anchor_scores = item_scores.get(anchor_item, {})
     scored: list[tuple[str, float | None]] = []
-    for iid in dim_items:
+    for iid in dict.fromkeys(dim_items):
         sc = top_weighted_rank_consistency(
             anchor_scores,
             item_scores.get(iid, {}),
@@ -91,7 +111,13 @@ def assign_rank_weights(
         )
         scored.append((iid, sc))
 
-    scored.sort(key=lambda kv: (-(kv[1] if kv[1] is not None else -1.0), 0 if kv[0] == anchor_item else 1, kv[0]))
+    scored.sort(
+        key=lambda kv: (
+            -(kv[1] if kv[1] is not None else -1.0),
+            0 if kv[0] == anchor_item else 1,
+            kv[0],
+        )
+    )
     n = len(scored)
     return {iid: n - idx for idx, (iid, _) in enumerate(scored)}
 
@@ -105,9 +131,9 @@ def reorder_weights_by_coverage(
     """Reorder integer weights by `w0 * (n_present / N)` into contiguous `1..K` ranks."""
     n_tot = max(1, int(n_candidates))
     ranked: list[tuple[tuple[float, float, str], str]] = []
-    for iid in dim_items:
+    for iid in dict.fromkeys(dim_items):
         w0 = float(base_weights.get(iid, 1.0))
-        if w0 <= 0 or iid not in observed_scores:
+        if not math.isfinite(w0) or w0 <= 0 or iid not in observed_scores:
             continue
         n_pres = len(observed_scores[iid])
         ranked.append(((w0 * (n_pres / n_tot), w0, iid), iid))

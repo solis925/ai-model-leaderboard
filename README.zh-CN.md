@@ -2,8 +2,9 @@
 
 [English](README.md) | [繁體中文](README.zh-TW.md) | **简体中文**
 
-[![CI](https://github.com/solis925/ai-model-leaderboard/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/solis925/ai-model-leaderboard/actions/workflows/ci.yml)
+[![CI](https://github.com/solis925/ai-model-leaderboard/actions/workflows/ci.yml/badge.svg)](https://github.com/solis925/ai-model-leaderboard/actions/workflows/ci.yml)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)
+![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)
 ![Zero Runtime Deps](https://img.shields.io/badge/dependencies-stdlib%20only-brightgreen.svg)
 
 **线上互动排行榜：** https://solis925.github.io/ai-model-leaderboard/
@@ -16,16 +17,7 @@
 
 ## 架构总览
 
-```mermaid
-flowchart LR
-    A["原始评估记录<br/>（异构量尺与档位）"] --> B["sanitize.py<br/>隐藏 / 预览 / 存疑 / 峰值档位过滤"]
-    B --> C["normalize.py<br/>子集 Z-Score 与 2.5·tanh 平滑饱和"]
-    C --> D["equate.py<br/>同维双向等化与分维经验贝叶斯收缩"]
-    D --> E["normalize.py<br/>对称动态 [10, 95] 平滑 T 分"]
-    D --> F["robustness.py<br/>Spearman ρ 与抽样标准误置信带"]
-    G["多源任务成本指标"] --> H["pareto.py<br/>对数双向等化与 Pareto 效率前沿"]
-    E & F & H --> I["pipeline.py -> 静态站点与一致性验证"]
-```
+![Rank-Consistency Eval 架构图](docs/pipeline_overview.svg)
 
 ---
 
@@ -37,29 +29,50 @@ flowchart LR
 | **极端离群值与刻度挤压** | 子集 Z-Score ＋ 严格单调 `2.5·tanh(z/2.5)` 平滑饱和；依全表 `q90(|z|)` 动态校准对称 `[10, 95]` 平滑 T 分（中心 `52.5`） | [`normalize.py`](src/rank_eval/normalize.py) |
 | **零跨维借分处理缺项** | 不做任何跨维回归与假值填补：纯以同维共同模型双向等化细项基准偏移，并依维度信噪比动态套用经验贝叶斯收缩（`κ_k ∈ [0.05, 0.35]`） | [`equate.py`](src/rank_eval/equate.py) |
 | **细项顺序定权** | 依前段秩一致度搭配并列取最高名次（`minranks_desc`），在维度内产生连续 `N..1` 整数权重 | [`consistency.py`](src/rank_eval/consistency.py) |
-| **多源成本可比性** | 各源先做严格同档位（峰值推理档）过滤（`max > xhigh > persistent > high > medium > low > default`），再以对数域双向 Huber-IRLS（`δ=0.5`）加法等化消除缺榜偏移并自动降权单源离群值（全池中位数 = `1.00x`）与 `O(N log N)` 非支配 Pareto 前沿提取 | [`pareto.py`](src/rank_eval/pareto.py) |
-| **稳定度与抽样区间** | 计算与等权排序之 Spearman `ρ`（含同分处理），并将有限样本维度标准误 `dim_se` 经 `inv_smooth_t` 传导为置信区间与 `H`/`M`/`L` 等级 | [`robustness.py`](src/rank_eval/robustness.py) |
+| **成本与双模式速度前沿** | 峰值档位过滤 ＋ 双向 Huber-IRLS（`δ=0.5`）对数等化（`log_equate_costs`、`log_equate_latency`，中位数 `1.00x`）、双模式速度前沿（`extract_speed_frontier` 支持耗时与 `tok/s`）与成本∩速度双前沿甜蜜点（`find_dual_frontier_sweetspots`） | [`pareto.py`](src/rank_eval/pareto.py) |
+| **稳定度与场景权重矩阵** | 含同分处理之 Spearman `ρ`、有限样本维度标准误置信区间（`inv_smooth_t` 与 `H`/`M`/`L` 等级），以及 `evaluate_preset_sensitivity` 多场景权重稳定度矩阵 | [`robustness.py`](src/rank_eval/robustness.py) |
 
 数学推导与算法细节请参阅 [METHODOLOGY.md](METHODOLOGY.md)。
 
 ---
 
-## 快速开始
+## 快速开始与 CLI
 
 ```bash
 pip install -e ".[dev]"
 pytest -v
 python examples/run_demo.py
+
+# 正式 CLI（纯 stdlib，支持 JSON / Markdown / CSV）
+rank-eval --data examples/synthetic_raw.json --config config.example.json --format markdown --top 5
+python -m rank_eval.pipeline --data examples/synthetic_raw.json --config config.example.json --format csv --output leaderboard.csv
+```
+
+### 速度双模式前沿、双前沿甜区与场景敏感度 API
+
+```python
+from rank_eval import (
+    evaluate_preset_sensitivity,
+    extract_speed_frontier,
+    find_dual_frontier_sweetspots,
+    log_equate_latency,
+)
+
+rel_lat, diag = log_equate_latency(latencies_by_source, return_diagnostics=True)
+lat_frontier = extract_speed_frontier(models, scores, rel_lat, lower_is_better=True)
+tps_frontier = extract_speed_frontier(models, scores, throughput, lower_is_better=False)
+sweet = find_dual_frontier_sweetspots(models, scores, rel_costs, rel_lat)
+sens = evaluate_preset_sensitivity(dim_scores, baseline_weights, presets, top_k=5)
 ```
 
 ---
 
 ## 线上互动功能（`gh-pages`）
 
-- **32 模型 × 八维能力分布（`10–95` 刻度）**：支持浏览器端滑杆实时调权与一键等权重排
+- **32 模型 × 八维能力分布（`10–95` 刻度）**：涵盖自主、代码、专业、文本、设计、推理、体验、遵循（`D1`–`D8`），支持浏览器端滑杆实时调权与一键等权重排
 - **静态稳健性与低覆盖标示**：实时计算当前权重与等权／预设排序的 Spearman `ρ`、置信等级与分数浮动区间；当某维度样本较少／覆盖率偏低时以浅色数字提示（一般为浅灰，最强维度保留绿底配浅绿字）
-- **性价比效率前沿（Cost-Pareto）**：采 7 源严格同档位（峰值档位）＋对数域 Huber-IRLS（`δ=0.5`）等化相对成本倍数（`1.00x` 中位数），默认显示**全部**模型并确保加权总分与各维度（`D1`–`D8`）标签完整显示，亦可一键切换聚焦前沿与优选节点
-- **速度 vs 智能前沿**：位于成本图正下方，支持双模式切换——**单题耗时（`1.00x` 中位数，32/32 模型，越左越快，含推理长度；默认）**与**输出速度（`tok/s`，31/32 模型，越右越快）**，实时随权重与 `D1`–`D8` 联动并提供聚焦前沿切换
+- **性价比效率前沿（Cost-Pareto）**：采 7 源严格同档位（峰值档位）＋对数域 Huber-IRLS（`δ=0.5`）等化相对成本倍数（`1.00x` 中位数，**按 API 计费、非月费订阅制**），默认显示**全部**模型并确保加权总分与各维度（`D1`–`D8`）标签完整显示，亦可一键切换聚焦前沿与优选节点
+- **速度 vs 智能前沿**：位于成本图正下方，支持双模式切换——**4 源等化单题耗时（`1.00x` 中位数，32/32 模型，越左越快，含推理长度；默认）**与**输出速度（`tok/s`，31/32 模型，越右越快）**，实时随权重与 `D1`–`D8` 联动并提供聚焦前沿切换
 - **多模型雷达叠加与全池平均基准线**：支持展开列及比较区选用浅灰全池平均基准对照、厂商分组统计、深浅主题切换与繁／简／英三语界面
 
 ---

@@ -16,7 +16,7 @@ def test_adaptive_thresholds():
 
 def test_two_phase_imputation_order_invariance_and_isolation():
     models = ["M1", "M2", "M3", "M4"]
-    # M4 is missing item_b and item_c inside dim D1; item_b and item_c must both read only raw item_a
+    # M4 misses item_b & item_c in D1; both must read only raw item_a without cross-leakage
     raw = {
         "item_a": {"M1": 90.0, "M2": 80.0, "M3": 70.0, "M4": 60.0},
         "item_b": {"M1": 92.0, "M2": 82.0, "M3": 72.0},
@@ -47,3 +47,14 @@ def test_logistic_compression_bounds_and_monotonicity():
     vals = [logistic_compress(x, 0.0, 1.0) for x in (-100.0, -2.0, 0.0, 2.0, 100.0)]
     assert all(1.0 <= v <= 100.0 and math.isfinite(v) for v in vals)
     assert vals == sorted(vals)
+    assert math.isnan(logistic_compress(float("nan")))
+    assert math.isfinite(logistic_compress(0.5, 0.0, 0.0))
+
+
+def test_two_phase_impute_empty_and_nan_isolation():
+    filled, audit = two_phase_hybrid_impute({}, ["M1"], {})
+    assert filled == {} and audit == []
+
+    mat = {"i1": {"M1": 1.0, "M2": float("nan")}, "i2": {"M1": 0.5}}
+    filled2, _ = two_phase_hybrid_impute(mat, ["M1", "M2"], {"i1": ["D1"], "i2": ["D1"]})
+    assert all(math.isfinite(v) for row in filled2.values() for v in row.values())

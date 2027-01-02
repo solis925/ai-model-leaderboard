@@ -53,17 +53,42 @@
     "bench_a": {
       "Atlas-Pro": 2.40,
       "Helios-Max": 1.80,
-      "Nova-Reasoner": 1.20,
-      "Pulse-Coder": 0.65,
+      "Nova-Reasoner": 0.62,
+      "Pulse-Coder": 1.15,
       "Quasar-Lite": 0.25,
       "Vertex-Mini": 0.10
     },
     "bench_b": {
       "Atlas-Pro": 4.90,
       "Helios-Max": 3.50,
-      "Nova-Reasoner": 2.50,
-      "Pulse-Coder": 1.30,
+      "Nova-Reasoner": 1.28,
+      "Pulse-Coder": 2.35,
       "Quasar-Lite": 0.48
     }
+  },
+  "latencies_by_source": {
+    "lat_suite_a": {
+      "Atlas-Pro": 28.5,
+      "Helios-Max": 42.0,
+      "Nova-Reasoner": 12.2,
+      "Pulse-Coder": 31.0,
+      "Quasar-Lite": 7.4,
+      "Vertex-Mini": 5.5
+    },
+    "lat_suite_b": {
+      "Atlas-Pro": 58.0,
+      "Helios-Max": 84.0,
+      "Nova-Reasoner": 24.0,
+      "Pulse-Coder": 63.0,
+      "Quasar-Lite": 15.2
+    }
+  },
+  "throughput": {
+    "Atlas-Pro": 68.5,
+    "Helios-Max": 52.0,
+    "Nova-Reasoner": 132.0,
+    "Pulse-Coder": 168.0,
+    "Quasar-Lite": 195.0,
+    "Vertex-Mini": 240.0
   }
 }
